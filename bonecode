@@ -1,0 +1,11 @@
+#!/bin/sh
+# qwen-agent launcher — terminal UI by default, "--web" starts the browser UI.
+set -eu
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export QWEN_AGENT_HOME="${QWEN_AGENT_HOME:-$DIR}"
+unset NODE_OPTIONS || true
+if [ "${1:-}" = "--web" ]; then
+  shift
+  exec python3 "$DIR/server.py" "$@"
+fi
+exec python3 "$DIR/cli.py" "$@"

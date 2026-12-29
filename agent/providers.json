@@ -1,0 +1,145 @@
+{
+  "default": "qwen",
+  "providers": {
+    "qwen": {
+      "label": "Qwen",
+      "base": "https://chat.qwen.ai",
+      "chat_path": "/api/v2/chat/completions",
+      "models_path": "/api/v2/models/",
+      "auth": "bearer",
+      "token_env": "QWEN_TOKEN",
+      "stream": "sse",
+      "models": [
+        "qwen3.7-plus",
+        "qwen3.8-max"
+      ],
+      "signin": "/api/v2/auths/signin",
+      "anon_host": "auth.qwen.ai",
+      "login_required": false
+    },
+    "deepseek": {
+      "label": "DeepSeek",
+      "base": "https://chat.deepseek.com",
+      "chat_path": "/api/v0/chat/completion",
+      "models_path": null,
+      "auth": "bearer",
+      "token_env": "DEEPSEEK_TOKEN",
+      "stream": "sse",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "stream_resume": "/api/v0/chat/resume_stream",
+      "stop_stream": "/api/v0/chat/stop_stream",
+      "weak_login": "/api/v0/users/login",
+      "settings": "/api/v0/client/settings",
+      "login_required": true,
+      "login_hint": "Login dulu: isi DEEPSEEK_TOKEN (token dari /api/v0/users/login)",
+      "settings_path": "/api/v0/client/settings",
+      "headers": {
+        "x-client-platform": "android",
+        "x-client-version": "2.11.1",
+        "x-client-bundle-id": "com.deepseek.chat",
+        "x-client-locale": "id-ID",
+        "x-client-timezone-offset": "420"
+      },
+      "user_agent": "DeepSeek/2.11.1 (Android 16; arm64)",
+      "settings_query": "?did={did}",
+      "login_path": "/api/v0/users/login",
+      "login_body": {
+        "email": "",
+        "password": "",
+        "device_id": "",
+        "os": "android"
+      }
+    },
+    "claude": {
+      "label": "Claude",
+      "base": "https://api.anthropic.com",
+      "chat_path": "/v1/messages",
+      "models_path": "/v1/models",
+      "auth": "x-api-key",
+      "token_env": "CLAUDE_TOKEN",
+      "headers": {
+        "anthropic-version": "2023-06-01"
+      },
+      "stream": "anthropic",
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6",
+        "claude-fable-5-2",
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5",
+        "claude-opus-5-5",
+        "claude-fable-5-1",
+        "claude-opus-5",
+        "claude-sonnet-5",
+        "claude-fable-5",
+        "claude-opus-4-8",
+        "claude-opus-4-7",
+        "claude-sonnet-4-6",
+        "claude-opus-4-6",
+        "claude-haiku-4-5-20251001",
+        "claude-haiku-4-5"
+      ],
+      "stream_path": "/v1/messages/stream",
+      "client_host": "claude.ai",
+      "login_required": true,
+      "login_hint": "Login dulu: isi CLAUDE_TOKEN (API key sk-ant-... dari console.anthropic.com)"
+    },
+    "chatgpt": {
+      "label": "ChatGPT",
+      "base": "https://chatgpt.com",
+      "chat_path": "/backend-api/conversation",
+      "models_path": null,
+      "auth": "bearer",
+      "token_env": "CHATGPT_TOKEN",
+      "stream": "sse",
+      "models": [
+        "gpt-6.3-astra",
+        "gpt-6.2-sol",
+        "gpt-6.2-astra",
+        "gpt-6.1-terra",
+        "gpt-6.1-sol",
+        "gpt-6-sol",
+        "gpt-6-luna",
+        "gpt-6-astra",
+        "gpt-5.6-terra",
+        "gpt-5.6-sol",
+        "gpt-5.6-luna",
+        "gpt-5.6",
+        "gpt-5.5-pro",
+        "gpt-5.5",
+        "gpt-5.4-mini",
+        "gpt-5.4-pro",
+        "gpt-5.4",
+        "gpt-5.2-pro",
+        "gpt-5.2"
+      ],
+      "anon_path": "/backend-anon/conversation",
+      "anon_sentinel": "/backend-anon/sentinel/chat-requirements",
+      "auth_host": "auth.openai.com",
+      "oauth_token": "/oauth/token",
+      "login_required": true,
+      "login_hint": "Login dulu: isi CHATGPT_TOKEN (session/OAuth token dari chatgpt.com)"
+    },
+    "kimi": {
+      "label": "Kimi",
+      "base": "https://www.kimi.com",
+      "chat_path": "/kimi.gateway.chat.v1.ChatService/Chat",
+      "models_path": "/kimi.gateway.config.v1.ConfigService/GetAvailableModels",
+      "auth": "bearer",
+      "token_env": "KIMI_TOKEN",
+      "stream": "sse",
+      "models": [
+        "kimi-k3.2-flash",
+        "kimi-k3.1-pro-highspeed",
+        "kimi-k3.1-pro",
+        "kimi-k3"
+      ],
+      "ws_subscribe": "/im/v1/subscribe/ws",
+      "login_required": true,
+      "login_hint": "Login dulu: isi KIMI_TOKEN (token dari kimi.com)"
+    }
+  }
+}
