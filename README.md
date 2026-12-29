@@ -100,6 +100,23 @@ python3 scripts/fetch_models.py qwen       # one provider
 
 Order: probe the provider endpoint (a few candidate paths + methods), then fall back to the built-in list. Providers that refuse (login required) return the built-in list labelled `builtin`. There is no third-party catalogue.
 
+## Termux (Android)
+
+Node on Termux reports `process.platform = "android"`, which Playwright rejects
+(`unsupported platform: android`). boneCODE now sets
+`PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64` automatically before launching
+Playwright, and falls back to the full chromium binary when `chromium_headless_shell`
+is missing.
+
+Manual fallback if you run Playwright yourself:
+
+```sh
+PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64 python3 -m playwright install chromium
+# or use the Termux chromium build directly:
+pkg install chromium
+export CHROME_PATH=$(command -v chromium)
+```
+
 ## Notes
 
 - Anonymous Qwen chat goes through a probabilistic WAF — it may take a few attempts (30–90 s).
