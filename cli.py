@@ -7,6 +7,7 @@ Run: ./bonecode  [--provider NAME] [--model ID]
 import argparse
 import json
 import os
+import signal
 import sys
 import urllib.error
 import urllib.request
@@ -308,7 +309,17 @@ def banner():
     print()
 
 
+def _hard_exit(*_):
+    """Ctrl-C always exits, even mid-Playwright (which swallows SIGINT)."""
+    try:
+        print("\n" + DIM + "bye." + RESET, flush=True)
+    except Exception:
+        pass
+    os._exit(130)
+
+
 def main():
+    signal.signal(signal.SIGINT, _hard_exit)
     ap = argparse.ArgumentParser(prog="bonecode", add_help=True)
     ap.add_argument("prompt", nargs="*")
     ap.add_argument("--provider")

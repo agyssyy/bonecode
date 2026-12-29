@@ -1,5 +1,5 @@
 #!/bin/sh
-# boneCODE launcher — terminal UI by default, "--web" starts the browser UI.
+# boneCODE launcher — terminal UI.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export BONECODE_HOME="${BONECODE_HOME:-$DIR}"
@@ -11,8 +11,4 @@ if ! command -v "$PY" >/dev/null 2>&1; then
   exit 1
 fi
 
-if [ "${1:-}" = "--web" ]; then
-  shift
-  exec "$PY" "$DIR/server.py" "$@"
-fi
 exec "$PY" "$DIR/cli.py" "$@"

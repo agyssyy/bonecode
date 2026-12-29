@@ -2,7 +2,7 @@
 
 > **opencode's twin.**
 
-Terminal AI agent multi-provider: **Python** untuk backend & TUI, **JavaScript/CSS** untuk web UI. Tanpa Rust, tanpa dependency eksternal (stdlib saja), palet rata (navy / sky / light / lime) — tanpa gradasi, tanpa kartu bulat.
+Terminal AI agent multi-provider: **Python** untuk TUI & runtime, **JavaScript** hanya untuk layer tool. Tanpa Rust, tanpa dependency eksternal (stdlib saja), palet rata (navy / sky / light / lime) — tanpa gradasi, tanpa kartu bulat.
 
 ```
 ┌───────────────────────────┐
@@ -14,9 +14,8 @@ Terminal AI agent multi-provider: **Python** untuk backend & TUI, **JavaScript/C
 
 - **5 provider** dalam satu antarmuka: Qwen, DeepSeek, Claude, ChatGPT, Kimi.
 - **TUI terminal** (default) dengan streaming SSE dan perintah garis-miring.
-- **Web UI** opsional (`--web`) dengan backend HTTP + SSE, frontend JS/CSS.
 - **Model live**: daftar model hanya dari endpoint provider (butuh login). Tanpa login, pakai daftar bawaan — tidak ada katalog pihak ketiga.
-- **Qwen tanpa login**: chat lewat Chromium (Playwright) menembus WAF `x5secdata`, retry otomatis.
+- **Qwen tanpa login**: chat lewat Chromium milik Playwright (diunduh otomatis oleh Playwright), menembus WAF `x5secdata`, retry otomatis.
 - Kompatibel shell apa pun: bash, zsh, sh, mksh, Termux.
 
 ## Instalasi
@@ -28,7 +27,7 @@ chmod +x bonecode
 ```
 
 Butuh Python 3.9+. Untuk chat Qwen anonim: Playwright + Chromium
-(`pip install playwright` lalu `playwright install chromium`; script juga mencari Chromium di `/root/.cache/ms-playwright`).
+(`pip install playwright` lalu `playwright install chromium` — Playwright mengunduh Chromium-nya sendiri, tidak ada path hardcode).
 
 ## Menjalankan
 
@@ -38,10 +37,9 @@ export QWEN_TOKEN=...          # opsional; lihat tabel provider
 ./bonecode "halo"              # one-shot
 ./bonecode --provider claude --model claude-opus-5-6
 ./bonecode --models            # daftar model provider aktif
-./bonecode --web               # web UI di http://127.0.0.1:8765
 ```
 
-Ganti port/host web: `QWEN_PORT=9000 QWEN_HOST=0.0.0.0 ./bonecode --web`.
+
 
 ## Perintah TUI
 
@@ -72,13 +70,8 @@ Ganti port/host web: `QWEN_PORT=9000 QWEN_HOST=0.0.0.0 ./bonecode --web`.
 ## Struktur
 
 ```
-bonecode           launcher (TUI default, --web untuk web UI)
+bonecode           launcher TUI
 cli.py             TUI terminal — palet navy/sky/light/lime, flat
-server.py          backend web HTTP + SSE
-web/index.html     frontend web
-web/style.css      CSS flat, tanpa gradasi
-web/app.js         streaming SSE, ganti provider, refresh model
-web/logo.svg       logo boneCODE — "opencode's twin."
 agent/providers.json    registry 5 provider + path/header/login
 agent/model_catalog.py  fetcher model (endpoint live → builtin)
 agent/qwen_browser.py   chat Qwen via Chromium (tembus WAF)
@@ -87,18 +80,6 @@ agent/main.py           runtime stdio line-JSON
 agent/tools.js          tool layer Node
 scripts/fetch_models.py ambil daftar model live
 ```
-
-## Endpoint backend web
-
-| Method | Path | Fungsi |
-|---|---|---|
-| GET | `/` | frontend |
-| GET | `/app.js`, `/style.css`, `/logo.svg` | asset |
-| GET | `/api/providers` | daftar provider + model |
-| GET | `/api/models?provider=` | daftar model live |
-| POST | `/api/chat` | SSE `{provider, model, messages}` |
-
-Provider terkunci tanpa token menjawab `401 {"error":"login_required","hint":"..."}`.
 
 ## Fetch model
 
@@ -112,7 +93,8 @@ Hanya probe endpoint provider. Kalau endpoint menolak (butuh login), keluar daft
 ## Catatan
 
 - Chat Qwen anonim melewati WAF probabilistik — perlu beberapa percobaan (30–90 detik).
-- `playwright` dibutuhkan untuk chat Qwen anon: `pip3 install --break-system-packages playwright && playwright install chromium` (atau set `BONECODE_PYTHON` ke python yang punya playwright).
+- `playwright` dibutuhkan untuk chat Qwen anon: `pip3 install --break-system-packages playwright && playwright install chromium` (atau set `BONECODE_PYTHON` ke python yang punya playwright). Chromium diunduh oleh Playwright sendiri; `CHROME_PATH` opsional untuk menunjuk browser lain.
+- Ctrl-C selalu keluar (termasuk saat chat Qwen sedang berjalan).
 - Nama model di daftar bawaan diambil dari string APK resmi, bukan dari katalog luar.
 - Claude/ChatGPT/DeepSeek/Kimi butuh kredensial; tanpa itu agent meminta login.
 - Semua kredensial dibaca dari environment — tidak ada token yang disimpan di repo.

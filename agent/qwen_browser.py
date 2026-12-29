@@ -15,11 +15,9 @@ import os
 import re
 import sys
 
-CHROME_CANDIDATES = [
-    "/root/.cache/ms-playwright/chromium-1260/chrome-linux-arm64/chrome",
-    "/root/.cache/ms-playwright/chromium-1259/chrome-linux-arm64/chrome",
-    "/root/.cache/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux-arm64/chrome-headless-shell",
-]
+# Playwright downloads its own chromium; no hardcoded path needed.
+# CHROME_PATH is an optional override.
+
 UA = ("Mozilla/5.0 (Linux; Android 16; 25080RABDG) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
 URL = "https://chat.qwen.ai/"
@@ -30,10 +28,11 @@ NOISE = ("Qwen", "Aplikasi resmi dari Qwen", "Obrolan", "Agen", "Masuk",
 
 
 def find_chrome():
-    for p in CHROME_CANDIDATES:
-        if os.path.exists(p):
-            return p
-    raise SystemExit("chromium tidak ditemukan")
+    """Optional override; None lets Playwright use its downloaded chromium."""
+    override = os.environ.get("CHROME_PATH")
+    if override and os.path.exists(override):
+        return override
+    return None
 
 
 async def dismiss_gates(page):
@@ -104,10 +103,11 @@ async def attempt(text, wait_s=40):
         ) from e
 
     async with async_playwright() as p:
-        browser = await p.chromium.launch(
-            headless=True, executable_path=find_chrome(),
-            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
-        )
+        launch = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
+        exe = find_chrome()
+        if exe:
+            launch["executable_path"] = exe
+        browser = await p.chromium.launch(**launch)
         ctx = await browser.new_context(user_agent=UA,
                                         viewport={"width": 412, "height": 915},
                                         locale="id-ID")
