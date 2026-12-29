@@ -131,7 +131,7 @@ STATE = {
 
 def status_line():
     p = provider()
-    auth = f"{LIME}● login{RESET}" if is_logged_in() else f"{YELLOW}○ belum login{RESET}"
+    auth = f"{LIME}● logged in{RESET}" if is_logged_in() else f"{YELLOW}○ not logged in{RESET}"
     return (
         f"{DIM}──{RESET} {BOLD}{SKY}boneCODE{RESET} {DIM}·{RESET} "
         f"{WHITE}{p['label']}{RESET} {DIM}·{RESET} {LIME}{STATE['model']}{RESET} "
@@ -157,13 +157,13 @@ def ask(text):
     STATE["messages"].append({"role": "user", "content": text})
     p = provider()
     if p.get("login_required") and not token():
-        print(f"  {YELLOW}login dulu{RESET} — {p.get('login_hint') or ('isi ' + p['token_env'])}")
-        print(f"  {DIM}cek: /login {STATE['provider']}{RESET}")
+        print(f"  {YELLOW}login required{RESET} — {p.get('login_hint') or ('isi ' + p['token_env'])}")
+        print(f"  {DIM}check: /login {STATE['provider']}{RESET}")
         return
-    if STATE["provider"] == "qwen":
+    if STATE["provider"] == "qwen" and not token():
         if not ensure_playwright():
-            print(f"  {RED}error{RESET} Playwright belum terpasang untuk python ini.")
-            print(f"  {DIM}jalankan: pip3 install --break-system-packages playwright && playwright install chromium{RESET}")
+            print(f"  {YELLOW}no QWEN_TOKEN and Playwright is not installed.{RESET}")
+            print(f"  {DIM}either set QWEN_TOKEN (plain HTTP) or run: pip3 install playwright && playwright install chromium{RESET}")
             return
         from qwen_browser import ask as qwen_ask
         print(f"  {LIME}▸ {STATE['model']}{RESET} ", end="", flush=True)
@@ -172,7 +172,7 @@ def ask(text):
         except Exception as e:
             print(f"\n  {RED}error{RESET} {e}")
             return
-        print(answer if answer else f"{RED}(kosong){RESET}")
+        print(answer if answer else f"{RED}(empty){RESET}")
         if answer:
             STATE["messages"].append({"role": "assistant", "content": answer})
         return
@@ -211,7 +211,7 @@ def ask(text):
                 sys.stdout.write(piece)
                 sys.stdout.flush()
     except KeyboardInterrupt:
-        print("\n" + DIM + "[dihentikan]" + RESET)
+        print("\n" + DIM + "[stopped]" + RESET)
         return
     except Exception as e:
         print(f"\n  {RED}error{RESET} {e}")
@@ -225,12 +225,12 @@ def ask(text):
 def cmd_models(arg=None):
     name = arg or STATE["provider"]
     if name not in PROVIDERS:
-        print(f"  {RED}provider tidak dikenal:{RESET} {name}")
+        print(f"  {RED}unknown provider:{RESET} {name}")
         return
     res = fetch_catalog(name, PROVIDERS[name], token(name))
     live = res.get("live")
     src = f"{LIME}live{RESET} {DIM}{res['source']}{RESET}" if live else f"{YELLOW}builtin{RESET} {DIM}{res['source']}{RESET}"
-    print(f"  {DIM}sumber:{RESET} {src}")
+    print(f"  {DIM}source:{RESET} {src}")
     for i, mid in enumerate(res["items"], 1):
         mark = f"{LIME}●{RESET}" if mid == STATE["model"] else f"{DIM}○{RESET}"
         print(f"  {mark} {i:>2}. {WHITE}{mid}{RESET}")
@@ -239,10 +239,10 @@ def cmd_models(arg=None):
 
 
 def cmd_providers():
-    print(f"  {'':2} {'id':<10} {'label':<10} {'login':<6} {'model teratas'}")
+    print(f"  {'':2} {'id':<10} {'label':<10} {'login':<6} {'top model'}")
     for key, p in PROVIDERS.items():
         cur = f"{LIME}●{RESET}" if key == STATE["provider"] else f"{DIM}○{RESET}"
-        auth = f"{LIME}ya{RESET}" if is_logged_in(key) else f"{YELLOW}tidak{RESET}"
+        auth = f"{LIME}yes{RESET}" if is_logged_in(key) else f"{YELLOW}no{RESET}"
         print(f"  {cur} {key:<10} {p['label']:<10} {auth:<14} {DIM}{p['models'][0]}{RESET}")
 
 
@@ -257,10 +257,10 @@ def slash(line_):
     elif opt in ("help", "?"):
         print(f"  {DIM}/provider <id>   ganti provider{RESET}")
         print(f"  {DIM}/model <id>      ganti model{RESET}")
-        print(f"  {DIM}/models [id]     daftar model (live bila login){RESET}")
+        print(f"  {DIM}/models [id]     list models (live when logged in){RESET}")
         print(f"  {DIM}/providers       daftar provider{RESET}")
-        print(f"  {DIM}/login [id]      status login + env token{RESET}")
-        print(f"  {DIM}/clear           hapus riwayat{RESET}")
+        print(f"  {DIM}/login [id]      login status + token env{RESET}")
+        print(f"  {DIM}/clear           clear history{RESET}")
         print(f"  {DIM}/quit            keluar{RESET}")
     elif opt == "providers":
         cmd_providers()
@@ -269,19 +269,19 @@ def slash(line_):
     elif opt == "login":
         name = arg or STATE["provider"]
         if name not in PROVIDERS:
-            print(f"  {RED}provider tidak dikenal:{RESET} {name}")
+            print(f"  {RED}unknown provider:{RESET} {name}")
             return
         pr = PROVIDERS[name]
-        state = f"{LIME}sudah login{RESET}" if is_logged_in(name) else f"{YELLOW}belum login{RESET}"
+        state = f"{LIME}logged in{RESET}" if is_logged_in(name) else f"{YELLOW}not logged in{RESET}"
         print(f"  {DIM}provider:{RESET} {name}  {state}")
         print(f"  {DIM}token env:{RESET} {pr['token_env']}")
         if pr.get("login_hint"):
             print(f"  {DIM}hint:{RESET} {pr['login_hint']}")
         if not pr.get("login_required"):
-            print(f"  {DIM}tidak butuh login (anon/browser){RESET}")
+            print(f"  {DIM}no login needed (anon/browser){RESET}")
     elif opt == "provider" and arg:
         if arg not in PROVIDERS:
-            print(f"  {RED}provider tidak dikenal:{RESET} {arg}")
+            print(f"  {RED}unknown provider:{RESET} {arg}")
             return
         STATE["provider"] = arg
         STATE["model"] = PROVIDERS[arg]["models"][0]
@@ -295,9 +295,9 @@ def slash(line_):
     elif opt == "clear":
         STATE["messages"] = []
         STATE["chat_id"] = None
-        print(f"  {DIM}✓ riwayat dibersihkan{RESET}")
+        print(f"  {DIM}✓ history cleared{RESET}")
     else:
-        print(f"  {RED}perintah tidak dikenal:{RESET} /{opt}")
+        print(f"  {RED}unknown command:{RESET} /{opt}")
 
 
 def banner():
@@ -329,7 +329,7 @@ def main():
 
     if args.provider:
         if args.provider not in PROVIDERS:
-            print(f"provider tidak dikenal: {args.provider}", file=sys.stderr)
+            print(f"unknown provider: {args.provider}", file=sys.stderr)
             sys.exit(2)
         STATE["provider"] = args.provider
     STATE["model"] = (

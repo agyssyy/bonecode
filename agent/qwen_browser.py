@@ -25,6 +25,8 @@ NOISE = ("Qwen", "Aplikasi resmi dari Qwen", "Obrolan", "Agen", "Masuk",
          "Bisa saya bantu?", "Tanya Qwen, Ketahui Lebih Banyak.",
          "Berpikir selesai", "Menelusuri web", "Lewati", "X",
          "Dengan menggunakan Qwen, Anda menyetujui Ketentuan Layanan dan Kebijakan Privasi kami.")
+# NOTE: NOISE holds the Indonesian strings the Qwen web UI renders (locale id-ID).
+# They are site text, not messages from boneCODE.
 
 
 def find_chrome():
@@ -97,9 +99,9 @@ async def attempt(text, wait_s=40):
         from playwright.async_api import async_playwright
     except ImportError as e:
         raise RuntimeError(
-            "Playwright belum terpasang. Jalankan: "
-            "pip3 install --break-system-packages playwright "
-            "(atau set BONECODE_PYTHON ke python yang punya playwright)"
+            "Playwright is not installed. Run: "
+            "pip3 install --break-system-packages playwright && playwright install chromium "
+            "(or set QWEN_TOKEN to use plain HTTP instead)"
         ) from e
 
     async with async_playwright() as p:

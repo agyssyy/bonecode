@@ -34,7 +34,7 @@
       "weak_login": "/api/v0/users/login",
       "settings": "/api/v0/client/settings",
       "login_required": true,
-      "login_hint": "Login dulu: isi DEEPSEEK_TOKEN (token dari /api/v0/users/login)",
+      "login_hint": "Login required: set DEEPSEEK_TOKEN (token from /api/v0/users/login)",
       "settings_path": "/api/v0/client/settings",
       "headers": {
         "x-client-platform": "android",
@@ -72,7 +72,7 @@
       "stream_path": "/v1/messages/stream",
       "client_host": "claude.ai",
       "login_required": true,
-      "login_hint": "Login dulu: isi CLAUDE_TOKEN (API key sk-ant-... dari console.anthropic.com)"
+      "login_hint": "Login required: set CLAUDE_TOKEN (API key sk-ant-... from console.anthropic.com)"
     },
     "chatgpt": {
       "label": "ChatGPT",
@@ -92,7 +92,7 @@
       "auth_host": "auth.openai.com",
       "oauth_token": "/oauth/token",
       "login_required": true,
-      "login_hint": "Login dulu: isi CHATGPT_TOKEN (session/OAuth token dari chatgpt.com)"
+      "login_hint": "Login required: set CHATGPT_TOKEN (session/OAuth token from chatgpt.com)"
     },
     "kimi": {
       "label": "Kimi",
@@ -108,7 +108,7 @@
       ],
       "ws_subscribe": "/im/v1/subscribe/ws",
       "login_required": true,
-      "login_hint": "Login dulu: isi KIMI_TOKEN (token dari kimi.com)"
+      "login_hint": "Login required: set KIMI_TOKEN (token from kimi.com)"
     }
   }
 }

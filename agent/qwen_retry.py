@@ -4,7 +4,7 @@
 WAF (x5secdata/punish) is probabilistic; this retries with a clean context
 until the streamed answer comes through.
 
-Usage: python3 agent/qwen_retry.py "pertanyaan" [max_attempts]
+Usage: python3 agent/qwen_retry.py "prompt" [max_attempts]
 Writes the answer (when found) to /tmp/qwen_answer.txt and logs progress.
 """
 import asyncio

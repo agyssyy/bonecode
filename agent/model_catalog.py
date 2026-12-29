@@ -90,7 +90,7 @@ def fetch(name, p, token=""):
         errors.append(f"{method} {path}: {err}")
     return {
         "items": list(p.get("models") or []),
-        "source": "builtin (butuh login untuk daftar real)",
+        "source": "builtin (login required for real list)",
         "live": False,
         "error": "; ".join(errors[:2]),
     }
