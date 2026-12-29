@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Force-fetch live model lists per provider and write them into providers.json.
 
-Order: endpoint probes (every candidate path/method) -> models.dev catalogue ->
-builtin list. Only valid JSON with model ids is accepted, so a blocked endpoint
-never wipes the list.
+Order: endpoint probes (every candidate path/method) -> builtin list.
+Only valid JSON with model ids is accepted, so a blocked endpoint never wipes
+the list.
 
 Usage: python3 scripts/fetch_models.py [provider ...]
 """

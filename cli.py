@@ -20,7 +20,7 @@ from model_catalog import fetch as fetch_catalog  # noqa: E402
 REGISTRY = json.load(open(os.path.join(AGENT, "providers.json"), encoding="utf-8"))
 PROVIDERS = REGISTRY["providers"]
 
-# flat ANSI palette (navy / sky / light / lime), 256-colour safe
+# flat ANSI palette (navy / sky / light / lime)
 E = "\x1b["
 RESET = E + "0m"
 BOLD = E + "1m"
@@ -30,10 +30,13 @@ LIME = E + "38;5;191m"
 LIGHT = E + "38;5;153m"
 WHITE = E + "38;5;255m"
 RED = E + "38;5;203m"
+YELLOW = E + "38;5;221m"
+
+WIDTH = 78
 
 
-def provider_id():
-    return STATE["provider"]
+def line(ch="─", color=DIM):
+    return f"{color}{ch * WIDTH}{RESET}"
 
 
 def provider(name=None):
@@ -46,6 +49,13 @@ def base(name=None):
 
 def token(name=None):
     return os.environ.get(provider(name)["token_env"], "")
+
+
+def is_logged_in(name=None):
+    p = provider(name)
+    if not p.get("login_required"):
+        return True
+    return bool(token(name))
 
 
 def headers(name=None, stream=False):
@@ -76,10 +86,10 @@ def http_error(e):
 
 def sse(resp):
     for raw in resp:
-        line = raw.decode("utf-8", "replace").strip()
-        if not line.startswith("data:"):
+        line_ = raw.decode("utf-8", "replace").strip()
+        if not line_.startswith("data:"):
             continue
-        data = line[5:].strip()
+        data = line_[5:].strip()
         if data == "[DONE]":
             return
         if not data:
@@ -118,25 +128,50 @@ STATE = {
 }
 
 
+def status_line():
+    p = provider()
+    auth = f"{LIME}● login{RESET}" if is_logged_in() else f"{YELLOW}○ belum login{RESET}"
+    return (
+        f"{DIM}──{RESET} {BOLD}{SKY}boneCODE{RESET} {DIM}·{RESET} "
+        f"{WHITE}{p['label']}{RESET} {DIM}·{RESET} {LIME}{STATE['model']}{RESET} "
+        f"{DIM}·{RESET} {auth} {DIM}·{RESET} {DIM}/help{RESET}"
+    )
+
+
 def prompt_line():
-    return f"{SKY}{STATE['provider']}{RESET}/{LIME}{STATE['model']}{RESET}> "
+    p = provider()
+    mark = f"{LIME}▸{RESET}" if is_logged_in() else f"{YELLOW}▸{RESET}"
+    return f"{BOLD}{SKY}{p['label']}{RESET} {DIM}/{RESET} {LIME}{STATE['model']}{RESET} {mark} "
+
+
+def ensure_playwright():
+    try:
+        import playwright.async_api  # noqa: F401
+        return True
+    except ImportError:
+        return False
 
 
 def ask(text):
     STATE["messages"].append({"role": "user", "content": text})
     p = provider()
     if p.get("login_required") and not token():
-        print(f"{RED}login dulu{RESET} — {p.get('login_hint') or ('isi ' + p['token_env'])}")
+        print(f"  {YELLOW}login dulu{RESET} — {p.get('login_hint') or ('isi ' + p['token_env'])}")
+        print(f"  {DIM}cek: /login {STATE['provider']}{RESET}")
         return
     if STATE["provider"] == "qwen":
+        if not ensure_playwright():
+            print(f"  {RED}error{RESET} Playwright belum terpasang untuk python ini.")
+            print(f"  {DIM}jalankan: pip3 install --break-system-packages playwright && playwright install chromium{RESET}")
+            return
         from qwen_browser import ask as qwen_ask
-        print(f"{LIME}{STATE['model']}{RESET} ", end="", flush=True)
+        print(f"  {LIME}▸ {STATE['model']}{RESET} ", end="", flush=True)
         try:
             answer = qwen_ask(text, STATE["model"])
         except Exception as e:
-            print(f"{RED}error{RESET} {e}")
+            print(f"\n  {RED}error{RESET} {e}")
             return
-        print(answer or f"{RED}(kosong){RESET}")
+        print(answer if answer else f"{RED}(kosong){RESET}")
         if answer:
             STATE["messages"].append({"role": "assistant", "content": answer})
         return
@@ -150,19 +185,19 @@ def ask(text):
         )
         resp = urllib.request.urlopen(req, timeout=120)
     except urllib.error.HTTPError as e:
-        print(f"{RED}error{RESET} {http_error(e)}")
+        print(f"  {RED}error{RESET} {http_error(e)}")
         return
     except Exception as e:
-        print(f"{RED}error{RESET} {e}")
+        print(f"  {RED}error{RESET} {e}")
         return
 
     ctype = (resp.headers.get("Content-Type") or "").lower()
     if "text/event-stream" not in ctype:
         raw = resp.read()[:300].decode("utf-8", "replace")
-        print(f"{RED}error{RESET} non-stream response ({ctype or 'none'}): {raw}")
+        print(f"  {RED}error{RESET} non-stream response ({ctype or 'none'}): {raw}")
         return
 
-    sys.stdout.write(f"{LIME}{STATE['model']}{RESET} ")
+    sys.stdout.write(f"  {LIME}▸ {STATE['model']}{RESET} ")
     sys.stdout.flush()
     acc = []
     try:
@@ -178,7 +213,7 @@ def ask(text):
         print("\n" + DIM + "[dihentikan]" + RESET)
         return
     except Exception as e:
-        print(f"\n{RED}error{RESET} {e}")
+        print(f"\n  {RED}error{RESET} {e}")
         return
     print()
     answer = "".join(acc)
@@ -189,25 +224,29 @@ def ask(text):
 def cmd_models(arg=None):
     name = arg or STATE["provider"]
     if name not in PROVIDERS:
-        print(f"{RED}provider tidak dikenal:{RESET} {name}")
+        print(f"  {RED}provider tidak dikenal:{RESET} {name}")
         return
     res = fetch_catalog(name, PROVIDERS[name], token(name))
-    print(f"{DIM}sumber:{RESET} {res['source']}")
-    for mid in res["items"]:
-        mark = f"{LIME}*{RESET}" if mid == STATE["model"] else " "
-        print(f" {mark} {mid}")
+    live = res.get("live")
+    src = f"{LIME}live{RESET} {DIM}{res['source']}{RESET}" if live else f"{YELLOW}builtin{RESET} {DIM}{res['source']}{RESET}"
+    print(f"  {DIM}sumber:{RESET} {src}")
+    for i, mid in enumerate(res["items"], 1):
+        mark = f"{LIME}●{RESET}" if mid == STATE["model"] else f"{DIM}○{RESET}"
+        print(f"  {mark} {i:>2}. {WHITE}{mid}{RESET}")
     if res.get("error"):
-        print(f"{DIM}! {res['error']}{RESET}")
+        print(f"  {DIM}! {res['error']}{RESET}")
 
 
 def cmd_providers():
+    print(f"  {'':2} {'id':<10} {'label':<10} {'login':<6} {'model teratas'}")
     for key, p in PROVIDERS.items():
-        cur = f"{LIME}*{RESET}" if key == STATE["provider"] else " "
-        print(f" {cur} {key:<10} {p['label']:<10} {len(p['models'])} model")
+        cur = f"{LIME}●{RESET}" if key == STATE["provider"] else f"{DIM}○{RESET}"
+        auth = f"{LIME}ya{RESET}" if is_logged_in(key) else f"{YELLOW}tidak{RESET}"
+        print(f"  {cur} {key:<10} {p['label']:<10} {auth:<14} {DIM}{p['models'][0]}{RESET}")
 
 
-def slash(line):
-    parts = line[1:].split()
+def slash(line_):
+    parts = line_[1:].split()
     if not parts:
         return
     opt = parts[0].lower()
@@ -215,10 +254,13 @@ def slash(line):
     if opt in ("quit", "exit", "q"):
         STATE["quit"] = True
     elif opt in ("help", "?"):
-        print(
-            f"{DIM}perintah:{RESET} /provider <id>  /model <id>  /models [id]  "
-            "/providers  /login [id]  /clear  /quit"
-        )
+        print(f"  {DIM}/provider <id>   ganti provider{RESET}")
+        print(f"  {DIM}/model <id>      ganti model{RESET}")
+        print(f"  {DIM}/models [id]     daftar model (live bila login){RESET}")
+        print(f"  {DIM}/providers       daftar provider{RESET}")
+        print(f"  {DIM}/login [id]      status login + env token{RESET}")
+        print(f"  {DIM}/clear           hapus riwayat{RESET}")
+        print(f"  {DIM}/quit            keluar{RESET}")
     elif opt == "providers":
         cmd_providers()
     elif opt == "models":
@@ -226,34 +268,44 @@ def slash(line):
     elif opt == "login":
         name = arg or STATE["provider"]
         if name not in PROVIDERS:
-            print(f"{RED}provider tidak dikenal:{RESET} {name}")
+            print(f"  {RED}provider tidak dikenal:{RESET} {name}")
             return
         pr = PROVIDERS[name]
-        state = f"{LIME}sudah login{RESET}" if not pr.get("login_required") or token(name) else f"{RED}belum login{RESET}"
-        print(f"{DIM}provider:{RESET} {name}  {state}")
-        print(f"{DIM}token env:{RESET} {pr['token_env']}")
+        state = f"{LIME}sudah login{RESET}" if is_logged_in(name) else f"{YELLOW}belum login{RESET}"
+        print(f"  {DIM}provider:{RESET} {name}  {state}")
+        print(f"  {DIM}token env:{RESET} {pr['token_env']}")
         if pr.get("login_hint"):
-            print(f"{DIM}hint:{RESET} {pr['login_hint']}")
+            print(f"  {DIM}hint:{RESET} {pr['login_hint']}")
         if not pr.get("login_required"):
-            print(f"{DIM}tidak butuh login (anon/browser){RESET}")
+            print(f"  {DIM}tidak butuh login (anon/browser){RESET}")
     elif opt == "provider" and arg:
         if arg not in PROVIDERS:
-            print(f"{RED}provider tidak dikenal:{RESET} {arg}")
+            print(f"  {RED}provider tidak dikenal:{RESET} {arg}")
             return
         STATE["provider"] = arg
         STATE["model"] = PROVIDERS[arg]["models"][0]
         STATE["messages"] = []
         STATE["chat_id"] = None
-        print(f"{DIM}provider ->{RESET} {arg}  {DIM}model ->{RESET} {STATE['model']}")
+        print(f"  {DIM}provider →{RESET} {arg}  {DIM}model →{RESET} {STATE['model']}")
+        print(f"  {status_line()}")
     elif opt == "model" and arg:
         STATE["model"] = arg
-        print(f"{DIM}model ->{RESET} {arg}")
+        print(f"  {DIM}model →{RESET} {arg}")
     elif opt == "clear":
         STATE["messages"] = []
         STATE["chat_id"] = None
-        print(f"{DIM}riwayat dibersihkan{RESET}")
+        print(f"  {DIM}✓ riwayat dibersihkan{RESET}")
     else:
-        print(f"{RED}perintah tidak dikenal:{RESET} /{opt}")
+        print(f"  {RED}perintah tidak dikenal:{RESET} /{opt}")
+
+
+def banner():
+    top = "─" * len(" boneCODE  opencode's twin. ")
+    print()
+    print(f"  {SKY}┌{top}┐{RESET}")
+    print(f"  {SKY}│{RESET} {BOLD}{WHITE}boneCODE{RESET}  {DIM}opencode's twin.{RESET} {SKY}│{RESET}")
+    print(f"  {SKY}└{top}┘{RESET}")
+    print()
 
 
 def main():
@@ -282,29 +334,23 @@ def main():
         ask(" ".join(args.prompt))
         return
 
-    print(
-        f"{BOLD}{SKY}┌───────────────────────────┐{RESET}\n"
-        f"{BOLD}{SKY}│ {WHITE}boneCODE{RESET} {DIM}opencode's twin.{RESET}{SKY} │{RESET}\n"
-        f"{BOLD}{SKY}└───────────────────────────┘{RESET}"
-    )
-    print(
-        f"{DIM}·{RESET} {STATE['provider']} {DIM}/{RESET} "
-        f"{LIME}{STATE['model']}{RESET} {DIM}· /help untuk perintah{RESET}"
-    )
+    banner()
+    print(status_line())
+    print()
     while True:
         try:
-            line = input(prompt_line()).strip()
+            line_ = input(prompt_line()).strip()
         except (EOFError, KeyboardInterrupt):
             print()
             break
-        if not line:
+        if not line_:
             continue
-        if line.startswith("/"):
-            slash(line)
+        if line_.startswith("/"):
+            slash(line_)
             if STATE.get("quit"):
                 break
             continue
-        ask(line)
+        ask(line_)
 
 
 if __name__ == "__main__":

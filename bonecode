@@ -1,11 +1,18 @@
 #!/bin/sh
-# qwen-agent launcher — terminal UI by default, "--web" starts the browser UI.
+# boneCODE launcher — terminal UI by default, "--web" starts the browser UI.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-export QWEN_AGENT_HOME="${QWEN_AGENT_HOME:-$DIR}"
+export BONECODE_HOME="${BONECODE_HOME:-$DIR}"
 unset NODE_OPTIONS || true
+
+PY="${BONECODE_PYTHON:-python3}"
+if ! command -v "$PY" >/dev/null 2>&1; then
+  echo "python3 tidak ditemukan di PATH" >&2
+  exit 1
+fi
+
 if [ "${1:-}" = "--web" ]; then
   shift
-  exec python3 "$DIR/server.py" "$@"
+  exec "$PY" "$DIR/server.py" "$@"
 fi
-exec python3 "$DIR/cli.py" "$@"
+exec "$PY" "$DIR/cli.py" "$@"

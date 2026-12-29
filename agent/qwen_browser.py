@@ -94,7 +94,14 @@ def dom_answer(body, prompt):
 
 
 async def attempt(text, wait_s=40):
-    from playwright.async_api import async_playwright
+    try:
+        from playwright.async_api import async_playwright
+    except ImportError as e:
+        raise RuntimeError(
+            "Playwright belum terpasang. Jalankan: "
+            "pip3 install --break-system-packages playwright "
+            "(atau set BONECODE_PYTHON ke python yang punya playwright)"
+        ) from e
 
     async with async_playwright() as p:
         browser = await p.chromium.launch(
