@@ -30,10 +30,20 @@ NOISE = ("Qwen", "Aplikasi resmi dari Qwen", "Obrolan", "Agen", "Masuk",
 
 
 def find_chrome():
-    """Optional override; None lets Playwright use its downloaded chromium."""
+    """CHROME_PATH override, else whatever chromium Playwright downloaded.
+
+    Termux has no headless_shell; use the full chrome binary in that case.
+    """
     override = os.environ.get("CHROME_PATH")
     if override and os.path.exists(override):
         return override
+    import glob
+    cache = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or os.path.expanduser("~/.cache/ms-playwright")
+    for pattern in ("chromium-*/chrome-linux*/chrome", "chromium-*/chrome-mac*/Chromium",
+                    "chromium-*/chrome-win*/chrome.exe"):
+        hits = sorted(glob.glob(os.path.join(cache, pattern)))
+        if hits:
+            return hits[-1]
     return None
 
 
@@ -103,6 +113,14 @@ async def attempt(text, wait_s=40):
             "pip3 install --break-system-packages playwright && playwright install chromium "
             "(or set QWEN_TOKEN to use plain HTTP instead)"
         ) from e
+
+    # Node on Termux reports platform "android"; Playwright only knows linux.
+    if not os.environ.get("PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"):
+        import platform as _plat
+        arch = _plat.machine().lower()
+        suffix = "-arm64" if arch in ("aarch64", "arm64") else "-x64"
+        if _plat.system().lower() == "linux":
+            os.environ["PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"] = "ubuntu24.04" + suffix
 
     async with async_playwright() as p:
         launch = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
