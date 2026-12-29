@@ -114,13 +114,14 @@ async def attempt(text, wait_s=40):
             "(or set QWEN_TOKEN to use plain HTTP instead)"
         ) from e
 
-    # Node on Termux reports platform "android"; Playwright only knows linux.
+    # Node on Termux reports platform "android"; Playwright only knows linux/darwin/win.
+    # The Playwright driver runs as a Node subprocess, so this must be in os.environ
+    # BEFORE the driver starts - chapter and verse: set it unconditionally.
     if not os.environ.get("PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"):
         import platform as _plat
         arch = _plat.machine().lower()
         suffix = "-arm64" if arch in ("aarch64", "arm64") else "-x64"
-        if _plat.system().lower() == "linux":
-            os.environ["PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"] = "ubuntu24.04" + suffix
+        os.environ["PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"] = "ubuntu24.04" + suffix
 
     async with async_playwright() as p:
         launch = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}

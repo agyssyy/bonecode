@@ -102,17 +102,35 @@ Order: probe the provider endpoint (a few candidate paths + methods), then fall 
 
 ## Termux (Android)
 
-Node on Termux reports `process.platform = "android"`, which Playwright rejects
-(`unsupported platform: android`). boneCODE now sets
-`PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64` automatically before launching
-Playwright, and falls back to the full chromium binary when `chromium_headless_shell`
-is missing.
+Node on Termux reports `process.platform = "android"`, which the Playwright
+driver rejects (`Unsupported platform: android`). Two things fix it, and
+boneCODE does both automatically before Playwright starts:
 
-Manual fallback if you run Playwright yourself:
+1. Force a Linux platform for the driver:
+   ```sh
+   export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64
+   ```
+2. Point Playwright at the system Node (Termux has Node 26; Playwright needs >= 20):
+   ```sh
+   which node        # e.g. /data/data/com.termux/files/usr/bin/node
+   node -v           # must be v20 or newer
+   export PLAYWRIGHT_NODEJS_PATH=$(which node)
+   ```
+
+Put these in `~/.bashrc` so every shell has them:
 
 ```sh
-PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64 python3 -m playwright install chromium
-# or use the Termux chromium build directly:
+echo 'export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64' >> ~/.bashrc
+echo 'export PLAYWRIGHT_NODEJS_PATH=$(which node)' >> ~/.bashrc
+```
+
+The launcher and `cli.py` set both automatically, but only use
+`PLAYWRIGHT_NODEJS_PATH` when the system node is >= 20 (older Node breaks the
+driver with "Playwright requires Node.js 20 or higher").
+
+If you install the browser yourself:
+
+```sh
 pkg install chromium
 export CHROME_PATH=$(command -v chromium)
 ```

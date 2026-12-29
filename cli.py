@@ -7,10 +7,31 @@ Run: ./bonecode  [--provider NAME] [--model ID]
 import argparse
 import json
 import os
+import platform
+import shutil
 import signal
 import sys
 import urllib.error
 import urllib.request
+
+# Termux: Node reports platform "android" which the Playwright driver rejects.
+# Set BEFORE Playwright is imported/started, because its driver is a Node subprocess.
+if not os.environ.get("PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"):
+    _arch = platform.machine().lower()
+    _suffix = "-arm64" if _arch in ("aarch64", "arm64") else "-x64"
+    os.environ["PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"] = "ubuntu24.04" + _suffix
+if not os.environ.get("PLAYWRIGHT_NODEJS_PATH"):
+    _node = shutil.which("node")
+    if _node:
+        # Playwright needs Node >= 20; older system node breaks the driver.
+        import subprocess
+        try:
+            _v = subprocess.run([_node, "-v"], capture_output=True, text=True, timeout=5).stdout.strip()
+            _major = int(_v.lstrip("v").split(".")[0])
+        except Exception:
+            _major = 0
+        if _major >= 20:
+            os.environ["PLAYWRIGHT_NODEJS_PATH"] = _node
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 AGENT = os.path.join(ROOT, "agent")

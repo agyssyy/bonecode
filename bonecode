@@ -5,6 +5,23 @@ DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export BONECODE_HOME="${BONECODE_HOME:-$DIR}"
 unset NODE_OPTIONS || true
 
+# Termux: Node reports platform android -> Playwright driver rejects it.
+# Override to a linux platform and point Playwright at the system node.
+if [ -z "${PLAYWRIGHT_HOST_PLATFORM_OVERRIDE:-}" ]; then
+  case "$(uname -m)" in
+    aarch64|arm64) export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="ubuntu24.04-arm64" ;;
+    *)             export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="ubuntu24.04-x64" ;;
+  esac
+fi
+if [ -z "${PLAYWRIGHT_NODEJS_PATH:-}" ]; then
+  NODE_BIN=$(command -v node 2>/dev/null || true)
+  if [ -n "$NODE_BIN" ]; then
+    NODE_MAJOR=$("$NODE_BIN" -v 2>/dev/null | sed 's/^v//' | cut -d. -f1 || echo 0)
+    # Playwright requires Node >= 20; export only then.
+    [ "${NODE_MAJOR:-0}" -ge 20 ] && export PLAYWRIGHT_NODEJS_PATH="$NODE_BIN"
+  fi
+fi
+
 PY="${BONECODE_PYTHON:-python3}"
 if ! command -v "$PY" >/dev/null 2>&1; then
   echo "python3 tidak ditemukan di PATH" >&2
