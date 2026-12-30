@@ -102,31 +102,34 @@ Order: probe the provider endpoint (a few candidate paths + methods), then fall 
 
 ## Termux (Android)
 
-Node on Termux reports `process.platform = "android"`, which the Playwright
-driver rejects (`Unsupported platform: android`). Two things fix it, and
-boneCODE does both automatically before Playwright starts:
+Node on Termux reports `process.platform = "android"`. Playwright's driver crashes
+in `computeDefaultCacheDirectory()` with `Unsupported platform: android` **before**
+it ever looks at the platform override — so `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE`
+alone is not enough.
 
-1. Force a Linux platform for the driver:
-   ```sh
-   export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64
-   ```
-2. Point Playwright at the system Node (Termux has Node 26; Playwright needs >= 20):
-   ```sh
-   which node        # e.g. /data/data/com.termux/files/usr/bin/node
-   node -v           # must be v20 or newer
-   export PLAYWRIGHT_NODEJS_PATH=$(which node)
-   ```
-
-Put these in `~/.bashrc` so every shell has them:
+The fix is to set `PLAYWRIGHT_BROWSERS_PATH` (that path skips the platform check
+entirely) and, for good measure, the platform override and system Node:
 
 ```sh
+export PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright
+export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64
+which node        # e.g. /data/data/com.termux/files/usr/bin/node
+node -v           # must be v20 or newer
+export PLAYWRIGHT_NODEJS_PATH=$(which node)
+```
+
+Put them in `~/.bashrc` so every shell has them:
+
+```sh
+echo 'export PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright' >> ~/.bashrc
 echo 'export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64' >> ~/.bashrc
 echo 'export PLAYWRIGHT_NODEJS_PATH=$(which node)' >> ~/.bashrc
 ```
 
-The launcher and `cli.py` set both automatically, but only use
-`PLAYWRIGHT_NODEJS_PATH` when the system node is >= 20 (older Node breaks the
-driver with "Playwright requires Node.js 20 or higher").
+The launcher and `cli.py` set all three automatically before Playwright starts
+(`PLAYWRIGHT_BROWSERS_PATH` only when the cache dir exists, `PLAYWRIGHT_NODEJS_PATH`
+only when the system node is >= 20 — older Node breaks the driver with
+"Playwright requires Node.js 20 or higher").
 
 If you install the browser yourself:
 

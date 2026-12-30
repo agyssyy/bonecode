@@ -14,16 +14,22 @@ import sys
 import urllib.error
 import urllib.request
 
-# Termux: Node reports platform "android" which the Playwright driver rejects.
-# Set BEFORE Playwright is imported/started, because its driver is a Node subprocess.
+# Termux: Node reports process.platform="android". Playwright's driver crashes in
+# computeDefaultCacheDirectory() before it ever looks at the platform override,
+# so point it at a fixed browser dir (that path skips the platform check) and set
+# both env vars before Playwright spawns its Node driver.
 if not os.environ.get("PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"):
     _arch = platform.machine().lower()
     _suffix = "-arm64" if _arch in ("aarch64", "arm64") else "-x64"
     os.environ["PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"] = "ubuntu24.04" + _suffix
+if not os.environ.get("PLAYWRIGHT_BROWSERS_PATH"):
+    _cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    _dir = os.path.join(_cache, "ms-playwright")
+    if os.path.isdir(_dir):
+        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = _dir
 if not os.environ.get("PLAYWRIGHT_NODEJS_PATH"):
     _node = shutil.which("node")
     if _node:
-        # Playwright needs Node >= 20; older system node breaks the driver.
         import subprocess
         try:
             _v = subprocess.run([_node, "-v"], capture_output=True, text=True, timeout=5).stdout.strip()

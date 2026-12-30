@@ -13,6 +13,10 @@ if [ -z "${PLAYWRIGHT_HOST_PLATFORM_OVERRIDE:-}" ]; then
     *)             export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="ubuntu24.04-x64" ;;
   esac
 fi
+if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ]; then
+  CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright"
+  [ -d "$CACHE_DIR" ] && export PLAYWRIGHT_BROWSERS_PATH="$CACHE_DIR"
+fi
 if [ -z "${PLAYWRIGHT_NODEJS_PATH:-}" ]; then
   NODE_BIN=$(command -v node 2>/dev/null || true)
   if [ -n "$NODE_BIN" ]; then
