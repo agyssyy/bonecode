@@ -25,18 +25,27 @@ if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ]; then
   CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright"
   [ -d "$CACHE_DIR" ] && export PLAYWRIGHT_BROWSERS_PATH="$CACHE_DIR"
 fi
-# Playwright needs Node >= 20; point it at the system node when it qualifies.
+# Playwright needs Node >= 20 that reports a desktop platform. A node exported by
+# Termux reports "android" and crashes the driver even inside proot, so test it.
+node_ok() {
+  [ -n "$1" ] || return 1
+  V=$("$1" -v 2>/dev/null || echo v0)
+  M=$(printf '%s' "$V" | sed 's/^v//' | cut -d. -f1)
+  [ "${M:-0}" -ge 20 ] || return 1
+  P=$("$1" -e 'process.stdout.write(process.platform)' 2>/dev/null || echo x)
+  case "$P" in linux|darwin|win32) return 0 ;; *) return 1 ;; esac
+}
+if [ -n "${PLAYWRIGHT_NODEJS_PATH:-}" ] && ! node_ok "$PLAYWRIGHT_NODEJS_PATH"; then
+  unset PLAYWRIGHT_NODEJS_PATH
+fi
 if [ -z "${PLAYWRIGHT_NODEJS_PATH:-}" ]; then
-  NODE_BIN=$(command -v node 2>/dev/null || true)
-  if [ -n "$NODE_BIN" ]; then
-    NODE_VERSION=$("$NODE_BIN" -v 2>/dev/null || echo v0)
-    NODE_MAJOR=$(printf '%s' "$NODE_VERSION" | sed 's/^v//' | cut -d. -f1)
-    [ "${NODE_MAJOR:-0}" -ge 20 ] && export PLAYWRIGHT_NODEJS_PATH="$NODE_BIN"
-  fi
+  for CAND in "$(command -v node 2>/dev/null || true)" /usr/bin/node /usr/local/bin/node; do
+    if node_ok "$CAND"; then export PLAYWRIGHT_NODEJS_PATH="$CAND"; break; fi
+  done
 fi
 
 # Termux native: find / install a bionic chromium (Playwright's own is glibc)
-if [ -n "${TERMUX_VERSION:-}" ] || printf '%s' "${PREFIX:-}" | grep -q com.termux; then
+if { [ -n "${TERMUX_VERSION:-}" ] || printf '%s' "${PREFIX:-}" | grep -q com.termux; } && [ ! -f /etc/os-release ]; then
   if [ -z "${CHROME_PATH:-}" ]; then
     for c in "$PREFIX/bin/chromium-beta" "$PREFIX/bin/chromium" "$PREFIX/opt/chromium-beta/chromium" "$PREFIX/opt/chromium/chromium"; do
       [ -x "$c" ] && export CHROME_PATH="$c" && break

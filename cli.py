@@ -27,17 +27,33 @@ if not os.environ.get("PLAYWRIGHT_BROWSERS_PATH"):
     _dir = os.path.join(_cache, "ms-playwright")
     if os.path.isdir(_dir):
         os.environ["PLAYWRIGHT_BROWSERS_PATH"] = _dir
+def _node_usable(path):
+    """Node >= 20 AND reporting a desktop platform (Termux node says 'android')."""
+    import subprocess
+    if not path:
+        return False
+    try:
+        v = subprocess.run([path, "-v"], capture_output=True, text=True, timeout=5).stdout.strip()
+        if int(v.lstrip("v").split(".")[0]) < 20:
+            return False
+        plat = subprocess.run(
+            [path, "-e", "process.stdout.write(process.platform)"],
+            capture_output=True, text=True, timeout=5).stdout.strip()
+        return plat in ("linux", "darwin", "win32")
+    except Exception:
+        return False
+
+
+# A node exported by Termux (~/.bashrc) reports platform "android" and crashes the
+# Playwright driver even inside proot; reject it and fall back to a usable node.
+_cur = os.environ.get("PLAYWRIGHT_NODEJS_PATH")
+if _cur and not _node_usable(_cur):
+    os.environ.pop("PLAYWRIGHT_NODEJS_PATH", None)
 if not os.environ.get("PLAYWRIGHT_NODEJS_PATH"):
-    _node = shutil.which("node")
-    if _node:
-        import subprocess
-        try:
-            _v = subprocess.run([_node, "-v"], capture_output=True, text=True, timeout=5).stdout.strip()
-            _major = int(_v.lstrip("v").split(".")[0])
-        except Exception:
-            _major = 0
-        if _major >= 20:
-            os.environ["PLAYWRIGHT_NODEJS_PATH"] = _node
+    for _cand in (shutil.which("node"), "/usr/bin/node", "/usr/local/bin/node"):
+        if _node_usable(_cand):
+            os.environ["PLAYWRIGHT_NODEJS_PATH"] = _cand
+            break
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 AGENT = os.path.join(ROOT, "agent")
