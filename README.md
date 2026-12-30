@@ -100,6 +100,21 @@ python3 scripts/fetch_models.py qwen       # one provider
 
 Order: probe the provider endpoint (a few candidate paths + methods), then fall back to the built-in list. Providers that refuse (login required) return the built-in list labelled `builtin`. There is no third-party catalogue.
 
+## Windows / macOS / Linux
+
+The bundle ships Node.js so Playwright runs without a system Node:
+
+- `pydeps/playwright/driver/node.gz` (Linux/macOS) and `node.exe.gz` (Windows)
+  are unpacked to `driver/node` (or `node.exe`) on first run by `cli.py`.
+- Windows: run `bonecode.bat` (PowerShell or cmd). It sets `PYTHONPATH=pydeps`.
+- macOS/Linux/proot: run `./bonecode`.
+
+Chromium is still downloaded per machine:
+
+```sh
+python -m playwright install chromium
+```
+
 ## Termux (Android)
 
 `bonecode-full.zip` already carries Playwright (Python + JS driver) in `pydeps/`,
