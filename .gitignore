@@ -3,3 +3,8 @@ __pycache__/
 .venv/
 node_modules/
 .DS_Store
+pydeps/playwright/driver/node
+pydeps/playwright/driver/node.exe
+pydeps/playwright/driver/node-linux-*
+pydeps/playwright/driver/node-darwin-*
+pydeps/playwright/driver/node-win-*

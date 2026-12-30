@@ -18,15 +18,18 @@ import urllib.request
 # computeDefaultCacheDirectory() before it ever looks at the platform override,
 # so point it at a fixed browser dir (that path skips the platform check) and set
 # both env vars before Playwright spawns its Node driver.
-if not os.environ.get("PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"):
-    _arch = platform.machine().lower()
-    _suffix = "-arm64" if _arch in ("aarch64", "arm64") else "-x64"
-    os.environ["PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"] = "ubuntu24.04" + _suffix
-if not os.environ.get("PLAYWRIGHT_BROWSERS_PATH"):
-    _cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
-    _dir = os.path.join(_cache, "ms-playwright")
-    if os.path.isdir(_dir):
-        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = _dir
+# Only Linux/Android needs this. On Windows/macOS a forced "ubuntu" value would
+# make Playwright look for the wrong browser build.
+if platform.system().lower() == "linux":
+    if not os.environ.get("PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"):
+        _arch = platform.machine().lower()
+        _suffix = "-arm64" if _arch in ("aarch64", "arm64") else "-x64"
+        os.environ["PLAYWRIGHT_HOST_PLATFORM_OVERRIDE"] = "ubuntu24.04" + _suffix
+    if not os.environ.get("PLAYWRIGHT_BROWSERS_PATH"):
+        _cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+        _dir = os.path.join(_cache, "ms-playwright")
+        if os.path.isdir(_dir):
+            os.environ["PLAYWRIGHT_BROWSERS_PATH"] = _dir
 def _node_usable(path):
     """Node >= 20 AND reporting a desktop platform (Termux node says 'android')."""
     import subprocess
@@ -59,6 +62,28 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 AGENT = os.path.join(ROOT, "agent")
 # bundled playwright goes first when present (pydeps/)
 PYDEPS = os.path.join(ROOT, "pydeps")
+
+
+def _prepare_bundled_node():
+    """Unpack driver/node.gz (git-safe, <100 MB) to driver/node on first run."""
+    driver = os.path.join(PYDEPS, "playwright", "driver")
+    name = "node.exe" if os.name == "nt" else "node"
+    target = os.path.join(driver, name)
+    if os.path.isfile(target):
+        return
+    src = os.path.join(driver, name + ".gz")
+    if not os.path.isfile(src):
+        return
+    import gzip
+    with gzip.open(src, "rb") as f, open(target, "wb") as out:
+        shutil.copyfileobj(f, out)
+    try:
+        os.chmod(target, 0o755)
+    except OSError:
+        pass
+
+
+_prepare_bundled_node()
 if os.path.isdir(PYDEPS):
     sys.path.insert(0, PYDEPS)
 sys.path.insert(0, AGENT)
