@@ -30,18 +30,29 @@ NOISE = ("Qwen", "Aplikasi resmi dari Qwen", "Obrolan", "Agen", "Masuk",
 
 
 def find_chrome():
-    """CHROME_PATH override, else whatever chromium Playwright downloaded.
+    """CHROME_PATH override, else a chromium binary that actually exists.
 
-    Termux has no headless_shell; use the full chrome binary in that case.
+    An interrupted Playwright download can leave an empty chromium-* dir; a
+    path that is not a regular executable file makes the launch fail with
+    ENOENT, so validate existence and the x bit here.
     """
+    def usable(path):
+        return bool(path) and os.path.isfile(path) and os.access(path, os.X_OK)
+
     override = os.environ.get("CHROME_PATH")
-    if override and os.path.exists(override):
+    if usable(override):
         return override
     import glob
     cache = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or os.path.expanduser("~/.cache/ms-playwright")
-    for pattern in ("chromium-*/chrome-linux*/chrome", "chromium-*/chrome-mac*/Chromium",
-                    "chromium-*/chrome-win*/chrome.exe"):
-        hits = sorted(glob.glob(os.path.join(cache, pattern)))
+    patterns = (
+        "chromium_headless_shell-*/chrome-headless-shell-linux*/chrome-headless-shell",
+        "chromium-*/chrome-linux*/chrome",
+        "chromium-*/chrome-mac*/Chromium.app/Contents/MacOS/Chromium",
+        "chromium-*/chrome-mac*/Chromium",
+        "chromium-*/chrome-win*/chrome.exe",
+    )
+    for pattern in patterns:
+        hits = [h for h in sorted(glob.glob(os.path.join(cache, pattern))) if usable(h)]
         if hits:
             return hits[-1]
     return None
@@ -128,7 +139,15 @@ async def attempt(text, wait_s=40):
         exe = find_chrome()
         if exe:
             launch["executable_path"] = exe
-        browser = await p.chromium.launch(**launch)
+        try:
+            browser = await p.chromium.launch(**launch)
+        except Exception as e:
+            if exe and "ENOENT" in str(e):
+                # a half-downloaded browser; let Playwright pick its own
+                launch.pop("executable_path", None)
+                browser = await p.chromium.launch(**launch)
+            else:
+                raise
         ctx = await browser.new_context(user_agent=UA,
                                         viewport={"width": 412, "height": 915},
                                         locale="id-ID")
