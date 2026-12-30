@@ -102,40 +102,41 @@ Order: probe the provider endpoint (a few candidate paths + methods), then fall 
 
 ## Termux (Android)
 
-Node on Termux reports `process.platform = "android"`. Playwright's driver crashes
-in `computeDefaultCacheDirectory()` with `Unsupported platform: android` **before**
-it ever looks at the platform override — so `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE`
-alone is not enough.
+`bonecode-full.zip` already carries Playwright (Python + JS driver) in `pydeps/`,
+so no `pip install playwright` is needed. Two things still apply on Termux native:
 
-The fix is to set `PLAYWRIGHT_BROWSERS_PATH` (that path skips the platform check
-entirely) and, for good measure, the platform override and system Node:
+1. **Chromium** — Playwright's Chromium is glibc; Termux is bionic. boneCODE looks for
+   a Termux chromium first (`$PREFIX/bin/chromium-beta`, `$PREFIX/bin/chromium`,
+   `$PREFIX/opt/...`, `CHROME_PATH`) and if it is missing installs it automatically
+   from TUR (`pkg install tur-repo && pkg install chromium-beta`) — see
+   `agent/termux.py`.
+2. **Platform** — Node on Termux reports `process.platform = "android"`. Playwright's
+   driver rejects that in `computeDefaultCacheDirectory()`; the launcher sets
+   `PLAYWRIGHT_BROWSERS_PATH` (which bypasses that check) and
+   `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64`.
+
+Manual, if the auto steps are skipped:
 
 ```sh
-export PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright
 export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64
-which node        # e.g. /data/data/com.termux/files/usr/bin/node
-node -v           # must be v20 or newer
-export PLAYWRIGHT_NODEJS_PATH=$(which node)
+export PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright
+export PLAYWRIGHT_NODEJS_PATH=$(which node)   # Node >= 20
+which chromium 2>/dev/null || (pkg install tur-repo && pkg install chromium-beta)
+export CHROME_PATH=$(command -v chromium-beta || command -v chromium)
 ```
 
-Put them in `~/.bashrc` so every shell has them:
+Or install chromium via Playwright's downloader instead (works in proot Ubuntu):
 
 ```sh
-echo 'export PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright' >> ~/.bashrc
-echo 'export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64' >> ~/.bashrc
-echo 'export PLAYWRIGHT_NODEJS_PATH=$(which node)' >> ~/.bashrc
+PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-arm64 \
+PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright \
+python3 -m playwright install chromium
 ```
 
-The launcher and `cli.py` set all three automatically before Playwright starts
-(`PLAYWRIGHT_BROWSERS_PATH` only when the cache dir exists, `PLAYWRIGHT_NODEJS_PATH`
-only when the system node is >= 20 — older Node breaks the driver with
-"Playwright requires Node.js 20 or higher").
-
-If you install the browser yourself:
+Rebuild the bundle yourself:
 
 ```sh
-pkg install chromium
-export CHROME_PATH=$(command -v chromium)
+python3 scripts/bundle.py      # creates pydeps/ from the installed playwright
 ```
 
 ## Notes

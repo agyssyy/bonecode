@@ -41,6 +41,10 @@ if not os.environ.get("PLAYWRIGHT_NODEJS_PATH"):
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 AGENT = os.path.join(ROOT, "agent")
+# bundled playwright goes first when present (pydeps/)
+PYDEPS = os.path.join(ROOT, "pydeps")
+if os.path.isdir(PYDEPS):
+    sys.path.insert(0, PYDEPS)
 sys.path.insert(0, AGENT)
 
 from model_catalog import fetch as fetch_catalog  # noqa: E402
@@ -180,6 +184,18 @@ def ensure_playwright():
         return False
 
 
+def ensure_termux_browser():
+    """Termux native needs a bionic chromium (Playwright's is glibc).
+
+    Auto-install from TUR when missing and set CHROME_PATH.
+    """
+    try:
+        from termux import ensure_browser
+    except ImportError:
+        return None
+    return ensure_browser(auto=True)
+
+
 def ask(text):
     STATE["messages"].append({"role": "user", "content": text})
     p = provider()
@@ -192,6 +208,10 @@ def ask(text):
             print(f"  {YELLOW}no QWEN_TOKEN and Playwright is not installed.{RESET}")
             print(f"  {DIM}either set QWEN_TOKEN (plain HTTP) or run: pip3 install playwright && playwright install chromium{RESET}")
             return
+        try:
+            ensure_termux_browser()
+        except Exception as e:
+            print(f"  {DIM}termux browser check: {e}{RESET}")
         from qwen_browser import ask as qwen_ask
         print(f"  {LIME}▸ {STATE['model']}{RESET} ", end="", flush=True)
         try:

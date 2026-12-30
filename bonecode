@@ -5,8 +5,16 @@ DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export BONECODE_HOME="${BONECODE_HOME:-$DIR}"
 unset NODE_OPTIONS || true
 
-# Termux: Node reports platform android -> Playwright driver rejects it.
-# Override to a linux platform and point Playwright at the system node.
+# bundled playwright python (pydeps/) takes precedence over the system one
+if [ -d "$DIR/pydeps" ]; then
+  if [ -n "${PYTHONPATH:-}" ]; then
+    export PYTHONPATH="$DIR/pydeps:$PYTHONPATH"
+  else
+    export PYTHONPATH="$DIR/pydeps"
+  fi
+fi
+
+# Termux: Node reports platform android, Playwright driver rejects it.
 if [ -z "${PLAYWRIGHT_HOST_PLATFORM_OVERRIDE:-}" ]; then
   case "$(uname -m)" in
     aarch64|arm64) export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="ubuntu24.04-arm64" ;;
@@ -17,18 +25,28 @@ if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ]; then
   CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright"
   [ -d "$CACHE_DIR" ] && export PLAYWRIGHT_BROWSERS_PATH="$CACHE_DIR"
 fi
+# Playwright needs Node >= 20; point it at the system node when it qualifies.
 if [ -z "${PLAYWRIGHT_NODEJS_PATH:-}" ]; then
   NODE_BIN=$(command -v node 2>/dev/null || true)
   if [ -n "$NODE_BIN" ]; then
-    NODE_MAJOR=$("$NODE_BIN" -v 2>/dev/null | sed 's/^v//' | cut -d. -f1 || echo 0)
-    # Playwright requires Node >= 20; export only then.
+    NODE_VERSION=$("$NODE_BIN" -v 2>/dev/null || echo v0)
+    NODE_MAJOR=$(printf '%s' "$NODE_VERSION" | sed 's/^v//' | cut -d. -f1)
     [ "${NODE_MAJOR:-0}" -ge 20 ] && export PLAYWRIGHT_NODEJS_PATH="$NODE_BIN"
+  fi
+fi
+
+# Termux native: find / install a bionic chromium (Playwright's own is glibc)
+if [ -n "${TERMUX_VERSION:-}" ] || printf '%s' "${PREFIX:-}" | grep -q com.termux; then
+  if [ -z "${CHROME_PATH:-}" ]; then
+    for c in "$PREFIX/bin/chromium-beta" "$PREFIX/bin/chromium" "$PREFIX/opt/chromium-beta/chromium" "$PREFIX/opt/chromium/chromium"; do
+      [ -x "$c" ] && export CHROME_PATH="$c" && break
+    done
   fi
 fi
 
 PY="${BONECODE_PYTHON:-python3}"
 if ! command -v "$PY" >/dev/null 2>&1; then
-  echo "python3 tidak ditemukan di PATH" >&2
+  echo "python3 not found in PATH" >&2
   exit 1
 fi
 
