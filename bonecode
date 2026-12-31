@@ -59,4 +59,7 @@ if ! command -v "$PY" >/dev/null 2>&1; then
   exit 1
 fi
 
+if [ -t 0 ] && [ -t 1 ]; then
+  exec "$PY" "$DIR/tui.py" "$@"
+fi
 exec "$PY" "$DIR/cli.py" "$@"
