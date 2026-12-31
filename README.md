@@ -13,7 +13,10 @@ Multi-provider terminal AI agent. **Python** for the TUI and runtime, **JavaScri
 ## Features
 
 - **5 providers** behind one interface: Qwen, DeepSeek, Claude, ChatGPT, Kimi.
-- **Terminal TUI** with streaming SSE and slash commands.
+- **Terminal TUI** (default on a tty): opencode-like layout with header stats
+  (model / provider / session / uptime), sidebar (you / tools / plan), chat log
+  and an input box. Falls back to the classic line UI when stdin is not a tty
+  (`cli.py --models`, pipes, etc.). Streaming SSE + slash commands still work.
 - **Live models**: model lists come only from the provider endpoint (login required). Without login, a built-in list is shown — no third-party catalogue.
 - **Qwen without login**: chats through Playwright's Chromium to get past the `x5secdata` WAF, with retries.
 - **Playwright is optional**: set `QWEN_TOKEN` and Qwen chats over plain HTTP — no browser needed.
